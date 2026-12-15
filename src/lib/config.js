@@ -23,7 +23,7 @@ export function decodeConfig(raw = '') {
   const [providers = '', country = '', categories = '', rpdbKey = '', timestamp = ''] = parts;
   const countryCode = country.toUpperCase();
   return {
-    providers: providers.split(',').map(s => s.trim()).filter(id => PROVIDERS[id]),
+    providers: providers.split(',').map(s => s.trim()).filter(id => Object.hasOwn(PROVIDERS, id)),
     country: /^[A-Z]{2}$/.test(countryCode) ? countryCode : 'US',
     categories: categories.split(',').map(s => s.trim()).filter(c => CATEGORIES.includes(c)).length
       ? categories.split(',').map(s => s.trim()).filter(c => CATEGORIES.includes(c))

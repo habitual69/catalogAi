@@ -32,6 +32,11 @@ test('drops unknown provider and category codes', () => {
   assert.equal(cfg.timestamp, 123);
 });
 
+test('drops Object.prototype keys posing as providers', () => {
+  const raw = Buffer.from('constructor,__proto__,toString,nfx:US').toString('base64');
+  assert.deepEqual(decodeConfig(raw).providers, ['nfx']);
+});
+
 test('uppercases country and keeps only 2-letter codes', () => {
   assert.equal(decodeConfig(Buffer.from('nfx:gb').toString('base64')).country, 'GB');
   assert.equal(decodeConfig(Buffer.from('nfx:usa').toString('base64')).country, 'US');
