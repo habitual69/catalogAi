@@ -1,9 +1,17 @@
 /**
  * Provider registry - single source of truth for streaming providers.
- * `id` values are JustWatch package short names; `icon` files live in vue/public.
+ * `id` values are JustWatch package short names; `icon` files live in public.
  */
 
-export const PROVIDERS = {
+export type MediaType = 'movie' | 'series';
+
+export interface Provider {
+  name: string;
+  types: MediaType[];
+  icon: string;
+}
+
+export const PROVIDERS: Record<string, Provider> = {
   nfx: { name: 'Netflix', types: ['movie', 'series'], icon: 'netflix.webp' },
   nfk: { name: 'Netflix Kids', types: ['movie', 'series'], icon: 'netflixkids.webp' },
   hbm: { name: 'HBO Max', types: ['movie', 'series'], icon: 'hbo.webp' },

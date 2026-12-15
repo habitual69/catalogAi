@@ -18,13 +18,15 @@ export const CATEGORIES = [
   'Romance',
   'Sci-Fi',
   'Thriller',
-];
+] as const;
+
+export type Category = (typeof CATEGORIES)[number];
 
 /**
  * Primary-assignment order: when a title matches several categories,
  * the earliest one in this list wins. Must contain every CATEGORIES entry.
  */
-export const CATEGORY_PRIORITY = [
+export const CATEGORY_PRIORITY: readonly Category[] = [
   'Documentary',
   'Animation',
   'Family',
@@ -42,7 +44,7 @@ export const CATEGORY_PRIORITY = [
 ];
 
 /** Raw genre (lowercase) -> canonical category. */
-export const GENRE_ALIASES = {
+export const GENRE_ALIASES: Record<string, Category> = {
   action: 'Action',
   adventure: 'Adventure',
   animation: 'Animation',
@@ -66,10 +68,8 @@ export const GENRE_ALIASES = {
 
 /**
  * Normalize a raw genre string to a canonical category.
- * @param {string} genre
- * @returns {string | null}
  */
-export function mapGenre(genre) {
+export function mapGenre(genre?: string | null): Category | null {
   if (typeof genre !== 'string') return null;
   return GENRE_ALIASES[genre.trim().toLowerCase()] ?? null;
 }

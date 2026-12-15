@@ -1,6 +1,7 @@
-import { mapGenre, CATEGORY_PRIORITY } from './taxonomy.js';
+import { mapGenre, CATEGORY_PRIORITY, type Category } from './taxonomy';
+import type { MediaType } from '../providers';
 
-const KEYWORDS = [
+const KEYWORDS: [RegExp, Category][] = [
   [/love|romance|wedding|dating/i, 'Romance'],
   [/space|alien|robot|future|cyber|sci[- ]?fi/i, 'Sci-Fi'],
   [/zombie|haunt|ghost|demon|killer|blood/i, 'Horror'],
@@ -11,15 +12,19 @@ const KEYWORDS = [
   [/dragon|magic|kingdom|fantasy/i, 'Fantasy'],
 ];
 
+export interface ClassifyInput {
+  name?: string;
+  genres?: string[];
+  type: MediaType;
+}
+
 /**
  * Deterministically classify a title into at most 2 canonical categories,
  * primary first. Genres are mapped through the taxonomy; the title name is
  * used as a keyword fallback when genres are missing or unmapped.
- * @param {{ name?: string, genres?: string[], type?: string }} title
- * @returns {string[]}
  */
-export function classify({ name = '', genres = [], type }) {
-  const found = new Set(genres.map(mapGenre).filter(Boolean));
+export function classify({ name = '', genres = [], type }: ClassifyInput): Category[] {
+  const found = new Set<Category>(genres.map(mapGenre).filter((c): c is Category => c !== null));
   for (const [pattern, category] of KEYWORDS) {
     if (pattern.test(name)) found.add(category);
   }

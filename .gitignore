@@ -1,7 +1,9 @@
 node_modules/
+.next/
 cache/
 logs/
-vue/dist/
-.env
+.env*
 *.log
 .superpowers/
+next-env.d.ts
+*.tsbuildinfo
