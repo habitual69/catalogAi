@@ -36,6 +36,22 @@ test('drops Object.prototype keys posing as providers', () => {
   expect(decodeConfig(raw).providers).toEqual(['nfx']);
 });
 
+test('round-trips selected curated profiles and drops unknown slugs', () => {
+  const cfg: AddonConfig = {
+    providers: ['nfx'],
+    country: 'US',
+    categories: ['Action'],
+    rpdbKey: '',
+    timestamp: 123,
+    profiles: ['top-2026', 'mind-benders'],
+  };
+  expect(decodeConfig(encodeConfig(cfg))).toEqual(cfg);
+  const raw = Buffer.from('nfx:US:Action::123:top-2026,bogus,top-2026,feel-good').toString(
+    'base64'
+  );
+  expect(decodeConfig(raw).profiles).toEqual(['top-2026', 'feel-good']);
+});
+
 test('uppercases country and keeps only 2-letter codes', () => {
   expect(decodeConfig(Buffer.from('nfx:gb').toString('base64')).country).toBe('GB');
   expect(decodeConfig(Buffer.from('nfx:usa').toString('base64')).country).toBe('US');

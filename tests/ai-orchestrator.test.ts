@@ -40,6 +40,24 @@ test('LLM failure keeps classifier results', async () => {
   expect(result.get('tt1')!.source).toBe('classifier');
 });
 
+test('detailed adapter scores are stored with LLM provenance', async () => {
+  const llm = {
+    apiKey: 'k',
+    async classify() {
+      return new Map<string, ['Action']>();
+    },
+    async classifyDetailed() {
+      return new Map([['tt1', { categories: ['Drama' as const], score: 84 }]]);
+    },
+  };
+  const result = await categorizeTitles(items, { llm });
+  expect(result.get('tt1')).toMatchObject({
+    categories: ['Drama'],
+    source: 'llm',
+    score: 84,
+  });
+});
+
 test('respects maxTitles for LLM upgrades', async () => {
   const many: LlmTitle[] = Array.from({ length: 5 }, (_, i) => ({ id: `tt${i}`, name: `T${i}`, type: 'movie', genres: [] }));
   let sent = 0;

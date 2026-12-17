@@ -1,7 +1,12 @@
 import axios from 'axios';
-import type { MediaType } from '../providers';
+import { PROVIDERS, type MediaType } from '../providers';
 
 const JUSTWATCH_URL = 'https://apis.justwatch.com/graphql';
+const HOME_COUNTRY_FALLBACK_THRESHOLD = 5;
+
+export function justwatchPackageId(provider: string): string {
+  return PROVIDERS[provider]?.packageId ?? provider;
+}
 
 export const COUNTRY_LANGUAGES: Record<string, string> = {
   BR: 'pt',
@@ -136,7 +141,7 @@ export function buildQuery({
         genres: [],
         objectTypes: [type === 'movie' ? 'MOVIE' : 'SHOW'],
         productionCountries: [],
-        packages: [provider],
+        packages: [justwatchPackageId(provider)],
         excludeIrrelevantTitles: false,
         presentationTypes: [],
         monetizationTypes: [],
@@ -171,6 +176,36 @@ interface PopularTitlesResponse {
   };
 }
 
+async function fetchTrendingPage({
+  provider,
+  type = 'movie',
+  country = 'US',
+  language = languageForCountry(country),
+  limit = 100,
+}: TrendingOptions): Promise<TrendingTitle[]> {
+  const res = await axios.post<PopularTitlesResponse>(
+    JUSTWATCH_URL,
+    buildQuery({ provider, type, country, language, limit }),
+    { timeout: 20000 }
+  );
+  const edges = res.data?.data?.popularTitles?.edges || [];
+
+  return edges
+    .map((edge, index): TrendingTitle | null => {
+      const content = edge?.node?.content;
+      if (!content) return null;
+      const imdbId = content.externalIds?.imdbId;
+      if (!imdbId) return null;
+      return {
+        imdbId,
+        title: content.title,
+        rank: index,
+        posterUrl: posterUrlFor(content.posterUrl, imdbId),
+      };
+    })
+    .filter((t): t is TrendingTitle => t !== null);
+}
+
 export async function getTrending({
   provider,
   type = 'movie',
@@ -179,27 +214,23 @@ export async function getTrending({
   limit = 100,
 }: TrendingOptions): Promise<TrendingTitle[]> {
   try {
-    const res = await axios.post<PopularTitlesResponse>(
-      JUSTWATCH_URL,
-      buildQuery({ provider, type, country, language, limit }),
-      { timeout: 20000 }
-    );
-    const edges = res.data?.data?.popularTitles?.edges || [];
-
-    return edges
-      .map((edge, index): TrendingTitle | null => {
-        const content = edge?.node?.content;
-        if (!content) return null;
-        const imdbId = content.externalIds?.imdbId;
-        if (!imdbId) return null;
-        return {
-          imdbId,
-          title: content.title,
-          rank: index,
-          posterUrl: posterUrlFor(content.posterUrl, imdbId),
-        };
-      })
-      .filter((t): t is TrendingTitle => t !== null);
+    const primary = await fetchTrendingPage({ provider, type, country, language, limit });
+    const homeCountry = PROVIDERS[provider]?.homeCountry;
+    if (
+      primary.length < HOME_COUNTRY_FALLBACK_THRESHOLD &&
+      homeCountry &&
+      homeCountry !== country
+    ) {
+      const fallback = await fetchTrendingPage({
+        provider,
+        type,
+        country: homeCountry,
+        language: languageForCountry(homeCountry),
+        limit,
+      });
+      if (fallback.length > primary.length) return fallback;
+    }
+    return primary;
   } catch (e) {
     console.error(`[justwatch] ${provider}/${type} ${country} failed:`, e instanceof Error ? e.message : e);
     return [];

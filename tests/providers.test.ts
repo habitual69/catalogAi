@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from 'vitest';
 import { PROVIDERS, DEFAULT_PROVIDERS, DEFAULT_COUNTRY } from '@/lib/providers';
+import { detectRegion } from '@/lib/regions';
 import { buildQuery, languageForCountry } from '@/lib/services/justwatch';
 
 test('registry is consistent', () => {
@@ -15,19 +16,32 @@ test('registry is consistent', () => {
   expect(DEFAULT_COUNTRY).toBe('US');
 });
 
-test('every provider icon exists in public', () => {
+test('every provider icon is a valid SVG in public/logos', () => {
   for (const p of Object.values(PROVIDERS)) {
-    expect(fs.existsSync(path.join(process.cwd(), 'public', p.icon)), `missing icon ${p.icon}`).toBe(true);
+    expect(p.icon).toMatch(/^logos\/[a-z0-9]+\.svg$/);
+    const fullPath = path.join(process.cwd(), 'public', p.icon);
+    expect(fs.existsSync(fullPath), `missing icon ${p.icon}`).toBe(true);
+    expect(fs.readFileSync(fullPath, 'utf8')).toContain('<svg');
   }
 });
 
-test('buildQuery targets JustWatch with provider and type', () => {
+test('buildQuery targets JustWatch with mapped package shortName and type', () => {
   const q = buildQuery({ provider: 'nfx', type: 'movie', country: 'GB', language: 'en', limit: 100 });
   const filter = q.variables.popularTitlesFilter as { objectTypes: string[]; packages: string[] };
   expect(filter.objectTypes[0]).toBe('MOVIE');
   expect(filter.packages).toEqual(['nfx']);
   expect(q.variables.country).toBe('GB');
   expect(q.variables.first).toBe(100);
+
+  const sony = buildQuery({ provider: 'sonyliv', type: 'series', country: 'IN', language: 'en', limit: 50 });
+  const sonyFilter = sony.variables.popularTitlesFilter as { objectTypes: string[]; packages: string[] };
+  expect(sonyFilter.objectTypes[0]).toBe('SHOW');
+  expect(sonyFilter.packages).toEqual(['snl']);
+});
+
+test('detectRegion resolves India for both Asia/Kolkata and legacy Asia/Calcutta', () => {
+  expect(detectRegion('Asia/Kolkata')).toBe('India');
+  expect(detectRegion('Asia/Calcutta')).toBe('India');
 });
 
 test('languageForCountry falls back to en', () => {

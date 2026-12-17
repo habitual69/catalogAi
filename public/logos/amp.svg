@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="14" fill="#00A8E1"/>
+  <text x="32" y="33" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="15.5" font-weight="900" letter-spacing="-.4" fill="#FFFFFF">prime</text>
+  <path d="M16 42c9 6.5 23 6.5 32 0" stroke="#0F171E" stroke-width="3" stroke-linecap="round"/>
+  <path d="M44.5 39.8l4.5 1.8-1.4 4.6" stroke="#0F171E" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

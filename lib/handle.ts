@@ -4,12 +4,19 @@
  * routing logic unit-testable without a Next.js server.
  */
 
-import type { Classification, LlmAdapter } from './ai';
-import { classifyWithLLM } from './ai/llm';
-import { loadCache, saveCache } from './cache';
+import { AI_PROVIDERS } from './ai/providers';
+import {
+  getClassificationMap,
+  getClassificationsVersion,
+  saveClassifications,
+} from './ai/classificationStore';
+import { isAiActive, loadAiSettings } from './ai/settings';
+import { enqueueAiClassification } from './ai/worker';
 import { DEFAULT_CATEGORIES, decodeConfig, type AddonConfig } from './config';
 import { buildManifest } from './manifest';
+import { recordCatalogEvent, type CatalogRowKind, type CatalogRowSource } from './observability';
 import { DEFAULT_COUNTRY, DEFAULT_PROVIDERS, type MediaType } from './providers';
+import { resolvePublicOrigin } from './public-url';
 import { createRowsService, type RowsService } from './rows';
 import { replaceRpdbPosters, type StremioMeta } from './stremio';
 
@@ -19,12 +26,17 @@ export interface HandleDeps {
 }
 
 const HEADERS = {
-  'Cache-Control': 'max-age=86400,stale-while-revalidate=86400,stale-if-error=86400,public',
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+  'Access-Control-Allow-Headers': '*',
+  // Rows and labels change with live AI settings/classification progress, so
+  // Stremio should always revalidate instead of keeping a day-old response.
+  'Cache-Control': 'no-store',
   'Content-Type': 'application/json',
 };
 
-function json(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), { status, headers: HEADERS });
+function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(data), { status, headers: { ...HEADERS, ...extraHeaders } });
 }
 
 const DEFAULT_MANIFEST_CONFIG: AddonConfig = {
@@ -37,36 +49,37 @@ const DEFAULT_MANIFEST_CONFIG: AddonConfig = {
 
 let defaultRows: RowsService | null = null;
 
+/** Drop the singleton so the next request reloads settings and classifications. */
+export function resetDefaultRows(): void {
+  defaultRows = null;
+}
+
 /**
- * Production rows service (singleton): classification cache loaded from disk
- * and persisted again after each assembly, plus the LLM adapter when a key is
- * configured.
+ * Production rows service (singleton): assembly is synchronous against the
+ * shared classification cache; pending titles are queued for the background
+ * AI worker so the catalog response never waits on the model.
  */
 function getDefaultRows(): RowsService {
   if (defaultRows) return defaultRows;
 
-  const classifications = new Map(
-    Object.entries(loadCache<Record<string, Classification>>('classifications') ?? {})
-  );
-  const apiKey = process.env.AI_API_KEY;
-  const llm: LlmAdapter | null =
-    apiKey && process.env.AI_ENABLED !== 'false'
-      ? {
-          apiKey,
-          classify: (titles) =>
-            classifyWithLLM(titles, {
-              apiKey,
-              baseUrl: process.env.AI_BASE_URL ?? 'https://api.openai.com/v1',
-              model: process.env.AI_MODEL ?? 'gpt-4o-mini',
-            }),
-        }
-      : null;
-
-  const service = createRowsService({ classifications, llm });
+  const service = createRowsService({
+    classifications: getClassificationMap(),
+    llm: null,
+    getVersion: getClassificationsVersion,
+    scheduleAi: (items) => enqueueAiClassification(items),
+    ranking: () => {
+      const settings = loadAiSettings();
+      return {
+        mode: settings.rankingMode,
+        weights: settings.rankingWeights,
+        providerSort: settings.providerRowSort,
+      };
+    },
+  });
   defaultRows = {
     async getRows(config) {
       const rows = await service.getRows(config);
-      saveCache('classifications', Object.fromEntries(classifications));
+      saveClassifications();
       return rows;
     },
   };
@@ -74,22 +87,133 @@ function getDefaultRows(): RowsService {
 }
 
 function manifestResponse(config: AddonConfig, baseUrl: string, version?: string): Response {
-  const manifest = buildManifest(config, baseUrl);
+  const settings = loadAiSettings();
+  const manifest = buildManifest(config, baseUrl, {
+    aiActive: isAiActive(settings),
+    providerName: AI_PROVIDERS[settings.provider].name,
+    model: settings.model,
+  });
   return json(version === undefined ? manifest : { ...manifest, version });
+}
+
+function rowKindFor(id: string): CatalogRowKind {
+  if (id === 'ai-picks') return 'picks';
+  if (id.startsWith('ai-provider-')) return 'provider';
+  if (id.startsWith('profile-')) return 'profile';
+  if (id === 'ai-trending') return 'trending';
+  if (id === 'ai-top') return 'top';
+  if (id.startsWith('ai-')) return 'genre';
+  return 'unknown';
+}
+
+const CATALOG_PAGE_SIZE = 100;
+
+function parseSkip(extra?: string): number {
+  if (!extra) return 0;
+  let decoded = extra;
+  try {
+    decoded = decodeURIComponent(extra);
+  } catch {
+    // Keep raw text for parsing.
+  }
+  const match = decoded.match(/(?:^|\/|&)skip=(\d+)/);
+  const value = match ? Number(match[1]) : 0;
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
 }
 
 async function catalogResponse(
   rowsService: RowsService,
   config: AddonConfig,
   type: MediaType,
-  id: string
+  id: string,
+  skip: number
 ): Promise<Response> {
+  const startedAt = Date.now();
+  const rowKind = rowKindFor(id);
+  const settings = loadAiSettings();
+  const aiActive = isAiActive(settings);
+  const provenanceBase = {
+    catalogId: id,
+    type,
+    country: config.country,
+    providers: [...config.providers],
+    rowKind,
+    aiActive,
+    provider: aiActive ? settings.provider : undefined,
+    model: aiActive ? settings.model : undefined,
+    skip,
+  };
+
   try {
     const rows = await rowsService.getRows(config);
-    return json({ metas: replaceRpdbPosters(config.rpdbKey, rows[`${id}:${type}`] ?? []) });
+    const allMetas = replaceRpdbPosters(config.rpdbKey, rows[`${id}:${type}`] ?? []);
+    const totalItems = allMetas.length;
+    const metas = allMetas.slice(skip, skip + CATALOG_PAGE_SIZE);
+
+    let source: CatalogRowSource;
+    let aiCount = 0;
+    let classifierCount = 0;
+    if (rowKind === 'genre' || rowKind === 'picks' || rowKind === 'profile') {
+      const classifications = getClassificationMap();
+      for (const meta of metas) {
+        const entry = classifications.get(meta.id);
+        if (entry?.source === 'llm') aiCount += 1;
+        else classifierCount += 1;
+      }
+      source =
+        metas.length === 0
+          ? 'empty'
+          : aiCount > 0 && classifierCount > 0
+            ? 'mixed'
+            : aiCount > 0
+              ? 'ai'
+              : 'classifier';
+    } else {
+      source = metas.length === 0 ? 'empty' : 'ratings';
+    }
+
+    recordCatalogEvent({
+      ts: Date.now(),
+      ...provenanceBase,
+      source,
+      itemCount: metas.length,
+      totalItems,
+      aiCount,
+      classifierCount,
+      durationMs: Date.now() - startedAt,
+    });
+
+    const labels: Record<string, string> = {
+      'X-Catalog-Source': source,
+      'X-AI-Active': String(aiActive),
+      'X-Catalog-Skip': String(skip),
+      'X-Catalog-Total': String(totalItems),
+    };
+    if (rowKind === 'genre' || rowKind === 'picks' || rowKind === 'profile') {
+      labels['X-AI-Items'] = String(aiCount);
+      labels['X-Fallback-Items'] = String(classifierCount);
+    }
+    return json({ metas }, 200, labels);
   } catch (e) {
-    console.error('[handle] catalog failed:', e instanceof Error ? e.message : e);
-    return json({ metas: [] });
+    const message = e instanceof Error ? e.message : String(e);
+    recordCatalogEvent({
+      ts: Date.now(),
+      ...provenanceBase,
+      source: 'empty',
+      itemCount: 0,
+      totalItems: 0,
+      aiCount: 0,
+      classifierCount: 0,
+      durationMs: Date.now() - startedAt,
+      error: message,
+    });
+    console.error('[handle] catalog failed:', message);
+    return json({ metas: [] }, 200, {
+      'X-Catalog-Source': 'empty',
+      'X-AI-Active': String(aiActive),
+      'X-Catalog-Skip': String(skip),
+      'X-Catalog-Total': '0',
+    });
   }
 }
 
@@ -98,7 +222,7 @@ export async function handle(
   pathSegments: string[],
   deps: HandleDeps = {}
 ): Promise<Response> {
-  const baseUrl = new URL(req.url).origin;
+  const baseUrl = resolvePublicOrigin(req);
 
   if (pathSegments[0] === 'manifest.json') {
     return manifestResponse(DEFAULT_MANIFEST_CONFIG, baseUrl, deps.version);
@@ -114,14 +238,14 @@ export async function handle(
     const rest = pathSegments.slice(i + 2);
     const last = rest[rest.length - 1];
     if ((type === 'movie' || type === 'series') && last?.endsWith('.json')) {
-      const config = decodeConfig(pathSegments.slice(0, i).join('/'));
+      const configSegment = pathSegments.slice(0, i).join('/');
+      const config = configSegment ? decodeConfig(configSegment) : DEFAULT_MANIFEST_CONFIG;
       const id = rest[0].replace(/\.json$/, '');
-      // Stremio appends `/<extra>.json` for pagination (e.g. `skip=50`); it is
-      // parsed for shape validation but ignored - rows are already capped.
+      // Stremio appends `/<extra>.json` for pagination (e.g. `skip=100`).
       const extra = rest.length > 1 ? rest.slice(1).join('/').replace(/\.json$/, '') : undefined;
-      void extra;
+      const skip = parseSkip(extra);
       const rowsService: RowsService = deps.getRows ? { getRows: deps.getRows } : getDefaultRows();
-      return catalogResponse(rowsService, config, type, id);
+      return catalogResponse(rowsService, config, type, id, skip);
     }
   }
 

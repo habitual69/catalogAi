@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#FFF7EB" stroke="#14140f" stroke-opacity=".12" stroke-width="2"/>
+  <rect x="12" y="11" width="40" height="23" rx="6" fill="#E50914"/>
+  <text x="32" y="27" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="13" font-weight="900" letter-spacing=".5" fill="#FFFFFF">N</text>
+  <rect x="11" y="38" width="42" height="15" rx="7.5" fill="#2B4CE8"/>
+  <text x="32" y="49" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="9.5" font-weight="900" letter-spacing="1.2" fill="#FFFFFF">KIDS</text>
+</svg>

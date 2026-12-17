@@ -1,0 +1,15 @@
+node_modules
+.next
+cache
+logs
+.git
+.claude
+.agents
+.superpowers
+docs
+tests
+.env*
+!.env.example
+*.log
+*.tsbuildinfo
+next-env.d.ts

@@ -45,6 +45,43 @@ test('an empty provider selection returns empty rows instead of throwing', async
   expect(rows['ai-trending:movie']).toEqual([]);
 });
 
+test('recomputes rows when the classification version changes (background AI update)', async () => {
+  let poolCalls = 0;
+  let version = 0;
+  const svc = createRowsService({
+    poolItems: async () => {
+      poolCalls++;
+      return [poolItemA];
+    },
+    classifications: new Map(),
+    llm: null,
+    getVersion: () => version,
+  });
+  const cfg = decodeConfig(encodeConfig({ providers: ['nfx'], categories: ['Action'] }));
+  await svc.getRows(cfg);
+  await svc.getRows(cfg);
+  expect(poolCalls).toBe(1);
+  version += 1;
+  await svc.getRows(cfg);
+  expect(poolCalls).toBe(2);
+});
+
+test('schedules background AI without awaiting it', async () => {
+  let scheduled: string[] = [];
+  const svc = createRowsService({
+    poolItems: async () => [poolItemA],
+    classifications: new Map(),
+    llm: null,
+    scheduleAi: (items) => {
+      scheduled = items.map((item) => item.id);
+    },
+  });
+  const cfg = decodeConfig(encodeConfig({ providers: ['nfx'], categories: ['Action'] }));
+  const rows = await svc.getRows(cfg);
+  expect(rows['ai-picks:movie'].length).toBe(1);
+  expect(scheduled).toEqual(['ttA']);
+});
+
 test('recomputes rows once the memoized entry is older than the TTL', async () => {
   let poolCalls = 0;
   let clock = 1000;

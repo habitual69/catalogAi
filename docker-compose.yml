@@ -1,0 +1,107 @@
+services:
+  catalogai:
+    build: .
+    container_name: catalogai
+    init: true
+    ports:
+      - "${BIND_HOST:-0.0.0.0}:${PORT:-7800}:7800"
+    environment:
+      NODE_ENV: production
+      CACHE_DIR: /app/cache
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD:-}
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      AI_MAX_TITLES: ${AI_MAX_TITLES:-200}
+      AI_TOKEN_SAVER: ${AI_TOKEN_SAVER:-true}
+      AI_DAILY_TOKEN_BUDGET: ${AI_DAILY_TOKEN_BUDGET:-100000}
+      AI_CURATION_PROMPT: ${AI_CURATION_PROMPT:-}
+      AI_PROMPT_TEMPLATE: ${AI_PROMPT_TEMPLATE:-}
+      AI_TEMPERATURE: ${AI_TEMPERATURE:-0.2}
+      AI_TOP_P: ${AI_TOP_P:-1}
+      AI_MAX_OUTPUT_TOKENS: ${AI_MAX_OUTPUT_TOKENS:-0}
+      AI_BATCH_SIZE: ${AI_BATCH_SIZE:-20}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-30000}
+      AI_RETRY_MS: ${AI_RETRY_MS:-300000}
+      AI_UNMATCHED_RETRY_MS: ${AI_UNMATCHED_RETRY_MS:-21600000}
+      AI_BACKGROUND_PAUSED: ${AI_BACKGROUND_PAUSED:-false}
+      AI_RANKING_MODE: ${AI_RANKING_MODE:-ai}
+      AI_RANKING_WEIGHTS: ${AI_RANKING_WEIGHTS:-60,25,10,5}
+      AI_PROVIDER_ROW_SORT: ${AI_PROVIDER_ROW_SORT:-rank}
+    volumes:
+      - catalogai-cache:/app/cache
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7800/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  # Optional HTTPS reverse proxy for VPS deployments:
+  #   DOMAIN=catalog.yourdomain.com docker compose --profile proxy up -d
+  caddy:
+    image: caddy:2-alpine
+    container_name: catalogai-caddy
+    profiles: ["proxy"]
+    depends_on:
+      catalogai:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    restart: unless-stopped
+
+  # Optional Cloudflare Tunnel (no open ports required on VPS):
+  # Point your Cloudflare Tunnel public hostname to http://catalogai:7800
+  #   CLOUDFLARE_TUNNEL_TOKEN=... docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: catalogai-tunnel
+    profiles: ["tunnel"]
+    depends_on:
+      catalogai:
+        condition: service_healthy
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    restart: unless-stopped
+
+  # Optional lightweight CPU-only local AI (no GPU needed):
+  # Set AI_BASE_URL=http://ollama:11434/v1 and AI_MODEL=qwen2.5:1.5b (or qwen2.5:0.5b)
+  #   docker compose --profile local-ai up -d
+  ollama:
+    image: ollama/ollama:latest
+    container_name: catalogai-ollama
+    profiles: ["local-ai"]
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+    volumes:
+      - ollama-models:/root/.ollama
+    restart: unless-stopped
+
+  ollama-pull:
+    image: ollama/ollama:latest
+    container_name: catalogai-ollama-pull
+    profiles: ["local-ai"]
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c", "sleep 3 && ollama pull ${OLLAMA_LOCAL_MODEL:-qwen2.5:1.5b}"]
+    restart: "no"
+
+volumes:
+  catalogai-cache:
+  caddy-data:
+  caddy-config:
+  ollama-models:

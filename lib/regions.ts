@@ -24,7 +24,7 @@ export const regions: Record<string, string[]> = {
     'stz',
     'dpe',
     'mbi',
-    'vik',
+    'vki',
     'shd',
     'bbo',
     'act',
@@ -50,11 +50,11 @@ export const regions: Record<string, string[]> = {
     'act',
   ],
   Brazil: ['nfx', 'nfk', 'dnp', 'atp', 'amp', 'pmp', 'hbm', 'cru', 'clv', 'gop', 'mgl', 'cts', 'mbi'],
-  India: ['nfx', 'nfk', 'atp', 'amp', 'cru', 'zee', 'jhs', 'mgl', 'cts', 'dpe', 'sonyliv', 'mbi', 'vik'],
+  India: ['nfx', 'nfk', 'atp', 'amp', 'cru', 'zee', 'jhs', 'mgl', 'cts', 'dpe', 'sonyliv', 'mbi', 'vki'],
   Turkey: ['nfx', 'nfk', 'dnp', 'amp', 'cru', 'hbm', 'mgl', 'cts', 'mbi'],
   Netherlands: ['nfx', 'nfk', 'dnp', 'amp', 'atp', 'hbm', 'cru', 'hay', 'vil', 'sst', 'mgl', 'cts', 'nlz', 'dpe', 'mbi'],
   France: ['nfx', 'nfk', 'dnp', 'amp', 'atp', 'hbm', 'hay', 'cpd', 'mbi'],
-  Germany: ['nfx', 'nfk', 'dnp', 'amp', 'atp', 'hbm', 'cru', 'hay', 'mgl', 'cts', 'sgo', 'dpe', 'vik'],
+  Germany: ['nfx', 'nfk', 'dnp', 'amp', 'atp', 'hbm', 'cru', 'hay', 'mgl', 'cts', 'sgo', 'dpe', 'vki'],
   Spain: ['nfx', 'nfk', 'dnp', 'amp', 'atp', 'hbm', 'cru', 'mp9'],
   Any: [
     'nfx',
@@ -81,7 +81,7 @@ export const regions: Record<string, string[]> = {
     'stz',
     'dpe',
     'mbi',
-    'vik',
+    'vki',
     'sgo',
     'sonyliv',
     'mp9',
@@ -116,9 +116,23 @@ export const REGION_CODES: Record<string, string> = {
 
 const countriesByTimezone = regionsToCountries as Record<string, string>;
 
+/** Timezone-map country names that differ from the picker's option labels. */
+const COUNTRY_ALIASES: Record<string, string> = {
+  'Britain (UK)': 'United Kingdom',
+};
+
+/** Legacy IANA timezone names (e.g. Windows Chrome reporting Asia/Calcutta). */
+const TIMEZONE_ALIASES: Record<string, string> = {
+  'Asia/Calcutta': 'Asia/Kolkata',
+  'Asia/Katmandu': 'Asia/Kathmandu',
+  'Asia/Rangoon': 'Asia/Yangon',
+  'Asia/Saigon': 'Asia/Ho_Chi_Minh',
+};
+
 /** Region guessed from the browser's timezone, restricted to the picker's options. */
-export function detectRegion(): string {
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const country = countriesByTimezone[timezone];
+export function detectRegion(timezone = Intl.DateTimeFormat().resolvedOptions().timeZone): string {
+  const canonicalTz = TIMEZONE_ALIASES[timezone] ?? timezone;
+  const raw = countriesByTimezone[canonicalTz];
+  const country = raw ? (COUNTRY_ALIASES[raw] ?? raw) : raw;
   return country && Object.hasOwn(regions, country) ? country : 'Any';
 }

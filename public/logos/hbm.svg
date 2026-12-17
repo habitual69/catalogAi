@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="hbm-g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0B1230"/><stop offset="1" stop-color="#1E389E"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#hbm-g)"/>
+  <text x="32" y="30" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="15" font-weight="900" letter-spacing=".8" fill="#FFFFFF">HBO</text>
+  <circle cx="43.5" cy="24.8" r="2.2" fill="#FFFFFF"/>
+  <text x="32" y="47" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="15" font-weight="800" letter-spacing=".4" fill="#9BB8FF">max</text>
+</svg>

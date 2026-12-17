@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="dnp-g" x1="8" y1="6" x2="58" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#051742"/><stop offset="1" stop-color="#0C5EA8"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#dnp-g)"/>
+  <path d="M12 28c10-12 29-12 39 0" stroke="#7AE0FF" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M51 22l1.2 3.2L55.5 26l-3.3 1.1L51 30.5l-1.2-3.4L46.5 26l3.3-.8L51 22Z" fill="#7AE0FF"/>
+  <text x="27" y="46" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="14" font-weight="800" fill="#FFFFFF">Disney</text>
+  <path d="M51 35v10M46 40h10" stroke="#7AE0FF" stroke-width="2.8" stroke-linecap="round"/>
+</svg>

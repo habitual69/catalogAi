@@ -3,6 +3,22 @@ import type { MediaType } from '../providers';
 
 const CINEMETA_BASE = 'https://v3-cinemeta.strem.io/meta';
 const TIMEOUT_MS = 5000;
+const RATE_LIMIT_FALLBACK_MS = 1500;
+const RATE_LIMIT_MAX_MS = 5000;
+
+function parseRetryAfterMs(header: unknown): number {
+  if (typeof header !== 'string' || !header.trim()) return RATE_LIMIT_FALLBACK_MS;
+  const seconds = Number(header.trim());
+  if (Number.isFinite(seconds) && seconds > 0) {
+    return Math.min(RATE_LIMIT_MAX_MS, Math.max(500, Math.round(seconds * 1000)));
+  }
+  const dateMs = Date.parse(header);
+  if (Number.isFinite(dateMs)) {
+    const delta = dateMs - Date.now();
+    if (delta > 0) return Math.min(RATE_LIMIT_MAX_MS, Math.max(500, delta));
+  }
+  return RATE_LIMIT_FALLBACK_MS;
+}
 
 export interface CinemetaMeta {
   id: string;
@@ -11,6 +27,9 @@ export interface CinemetaMeta {
   year?: number;
   imdbRating?: number;
   poster?: string;
+  description?: string;
+  country?: string;
+  runtime?: string;
 }
 
 interface CinemetaResponse {
@@ -20,6 +39,9 @@ interface CinemetaResponse {
     year?: number | string;
     imdbRating?: number | string;
     poster?: string;
+    description?: string;
+    country?: string;
+    runtime?: string;
   };
 }
 
@@ -31,10 +53,20 @@ export async function fetchMeta(imdbId: string, type: MediaType, title?: string)
   const cinemetaType = type === 'movie' ? 'movie' : 'series';
 
   try {
-    const res = await axios.get<CinemetaResponse>(`${CINEMETA_BASE}/${cinemetaType}/${imdbId}.json`, {
+    const url = `${CINEMETA_BASE}/${cinemetaType}/${imdbId}.json`;
+    let res = await axios.get<CinemetaResponse>(url, {
       timeout: TIMEOUT_MS,
       validateStatus: (status) => status < 500,
     });
+
+    if (res.status === 429) {
+      const waitMs = parseRetryAfterMs(res.headers?.['retry-after']);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      res = await axios.get<CinemetaResponse>(url, {
+        timeout: TIMEOUT_MS,
+        validateStatus: (status) => status < 500,
+      });
+    }
 
     if (res.status === 200 && res.data?.meta) {
       const meta = res.data.meta;
@@ -45,6 +77,9 @@ export async function fetchMeta(imdbId: string, type: MediaType, title?: string)
         year: Number(meta.year) || undefined,
         imdbRating: Number(meta.imdbRating) || undefined,
         poster: meta.poster || undefined,
+        description: typeof meta.description === 'string' && meta.description.trim() ? meta.description.trim() : undefined,
+        country: typeof meta.country === 'string' && meta.country.trim() ? meta.country.trim() : undefined,
+        runtime: typeof meta.runtime === 'string' && meta.runtime.trim() ? meta.runtime.trim() : undefined,
       };
     }
   } catch (e) {

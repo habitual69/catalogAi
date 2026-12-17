@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="zee-g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1E1338"/><stop offset="1" stop-color="#4A1A8C"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#zee-g)"/>
+  <circle cx="32" cy="32" r="21" stroke="#FF2E93" stroke-width="2.5" stroke-dasharray="92 40"/>
+  <text x="32" y="39" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="22" font-weight="900" fill="#FFFFFF">Z5</text>
+</svg>

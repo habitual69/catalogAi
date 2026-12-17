@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="pmp-g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0064FF"/><stop offset="1" stop-color="#0037B8"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#pmp-g)"/>
+  <path d="M18 44L32 21l14 23H18Z" fill="#FFFFFF" fill-opacity=".95"/>
+  <path d="M25 44l7-12 7 12H25Z" fill="#004AE2"/>
+  <circle cx="20" cy="24" r="1.7" fill="#FFFFFF"/>
+  <circle cx="25" cy="18" r="1.7" fill="#FFFFFF"/>
+  <circle cx="32" cy="15" r="1.9" fill="#FFFFFF"/>
+  <circle cx="39" cy="18" r="1.7" fill="#FFFFFF"/>
+  <circle cx="44" cy="24" r="1.7" fill="#FFFFFF"/>
+  <text x="49" y="51" font-family="ui-sans-serif,system-ui,sans-serif" font-size="14" font-weight="900" fill="#FFFFFF">+</text>
+</svg>

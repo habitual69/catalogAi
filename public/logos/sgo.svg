@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="sgo-g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0073CE"/><stop offset="1" stop-color="#762282"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#sgo-g)"/>
+  <text x="32" y="31" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="18" font-weight="900" fill="#FFFFFF">sky</text>
+  <rect x="20" y="36" width="24" height="14" rx="7" fill="#FFFFFF"/>
+  <text x="32" y="46.5" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="10" font-weight="900" fill="#0073CE">GO</text>
+</svg>

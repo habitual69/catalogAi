@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="sliv-g" x1="6" y1="12" x2="58" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1A0B3B"/><stop offset=".6" stop-color="#6A1B9A"/><stop offset="1" stop-color="#FF9800"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#sliv-g)"/>
+  <text x="32" y="27" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="10.5" font-weight="800" letter-spacing="1.4" fill="#FFFFFF">SONY</text>
+  <text x="32" y="48" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="22" font-weight="900" fill="#FFD54F">liv</text>
+</svg>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs><linearGradient id="sha-g" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0F172A"/><stop offset="1" stop-color="#0D9488"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#sha-g)"/>
+  <circle cx="21" cy="24" r="3.5" fill="#2DD4BF"/>
+  <circle cx="32" cy="24" r="3.5" fill="#FFFFFF"/>
+  <circle cx="43" cy="24" r="3.5" fill="#2DD4BF"/>
+  <text x="32" y="44" text-anchor="middle" font-family="ui-sans-serif,system-ui,sans-serif" font-size="11.5" font-weight="900" letter-spacing=".6" fill="#FFFFFF">SHAHID</text>
+</svg>

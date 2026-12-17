@@ -1,16 +1,24 @@
 import { classify } from './classifier';
 import type { Category } from './taxonomy';
-import type { LlmTitle } from './llm';
+import type { LlmDetailedResult, LlmTitle } from './llm';
 
 export interface Classification {
   categories: Category[];
   source: 'classifier' | 'llm';
   ts: number;
+  /** AI recommendation score (0-100) when classified by the LLM. */
+  score?: number;
+  /** Last time this title was sent to the AI (success or failure). */
+  aiAttemptedAt?: number;
+  /** Do not resend this title before this timestamp. */
+  aiRetryAfter?: number;
 }
 
 export interface LlmAdapter {
   apiKey: string;
   classify(titles: LlmTitle[]): Promise<Map<string, Category[]>>;
+  /** Optional rich variant returning recommendation scores too. */
+  classifyDetailed?(titles: LlmTitle[]): Promise<Map<string, LlmDetailedResult>>;
 }
 
 export interface CategorizeOptions {
@@ -50,10 +58,19 @@ export async function categorizeTitles(
     for (let i = 0; i < pending.length; i += batchSize) {
       const chunk = pending.slice(i, i + batchSize).map(([id]) => byId.get(id)!);
       try {
-        const upgraded = await llm.classify(chunk);
-        for (const [id, categories] of upgraded) {
+        const upgraded = llm.classifyDetailed
+          ? await llm.classifyDetailed(chunk)
+          : await llm.classify(chunk);
+        for (const [id, value] of upgraded) {
+          const categories = Array.isArray(value) ? value : value.categories;
+          const score = Array.isArray(value) ? undefined : value.score;
           if (Array.isArray(categories) && categories.length > 0) {
-            cache.set(id, { categories: categories.slice(0, 2), source: 'llm', ts: now() });
+            cache.set(id, {
+              categories: categories.slice(0, 2),
+              source: 'llm',
+              ts: now(),
+              ...(typeof score === 'number' ? { score } : {}),
+            });
           }
         }
       } catch (e) {

@@ -3,7 +3,11 @@ node_modules/
 cache/
 logs/
 .env*
+!.env.example
 *.log
 .superpowers/
+.impeccable/
+.claude/
+.agents/
 next-env.d.ts
 *.tsbuildinfo
